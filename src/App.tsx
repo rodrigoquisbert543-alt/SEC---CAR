@@ -505,7 +505,7 @@ function App() {
       // ============================================================
     useEffect(() => {
       let activo = true
-      let stopRealtime: (() => void) | null = null
+      let stopRealtime: (() => Promise<void>) | null = null
 
       // 1) Carga las cuentas desde Supabase
       const cargarCuentas = async () => {
@@ -611,10 +611,12 @@ function App() {
     // ============================================================
     useEffect(() => {
       if (!loggedUser) return
+      let activo = true
 
       // 1) Subir lo que haya quedado en este navegador y luego cargar todo desde Supabase
       const cargarInicial = async () => {
         const migrado = await migrateLocalData()
+        if (!activo) return
         if (!migrado) {
           alert('Hay datos guardados en este dispositivo que a?n no se pudieron subir al servidor. Verifica tu conexi?n y vuelve a ingresar; no se perder?n.')
           return
@@ -624,7 +626,7 @@ function App() {
       cargarInicial()
 
       // 2) Realtime: escuchar cambios en las 5 tablas
-      const stop = startRealtimeSync({
+      const realtimeCallbacks: Parameters<typeof startRealtimeSync>[0] = {
         onIngresoChange: (payload, eventType) => {
           if (eventType === 'INSERT') {
             const nuevo = ingresoSupabaseALocal(payload.new)
@@ -673,16 +675,36 @@ function App() {
             setPeople((prev) => prev.filter((p) => p.id !== payload.old.id))
           }
         },
-      },'sec-car-realtime-data' )
+      }
+      const channelName = `sec-car-realtime-data-${crypto.randomUUID()}`
+      let stop = startRealtimeSync(realtimeCallbacks, channelName)
      
 
-      const alVolver = () => { if (!document.hidden) cargarTodo() }
+      let reconexionEnCurso = false
+      const alVolver = async () => {
+        if (!activo) return
+        if (document.hidden) {
+          await stop()
+          return
+        }
+        if (reconexionEnCurso) return
+        reconexionEnCurso = true
+        try {
+          await cargarTodo()
+          if (!activo) return
+          await stop()
+          stop = startRealtimeSync(realtimeCallbacks, `sec-car-realtime-data-${crypto.randomUUID()}`)
+        } finally {
+          reconexionEnCurso = false
+        }
+      }
      
 
       document.addEventListener('visibilitychange', alVolver)
      
 
       return () => {
+        activo = false
      
 
         document.removeEventListener('visibilitychange', alVolver)

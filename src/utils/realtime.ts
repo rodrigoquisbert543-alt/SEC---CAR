@@ -8,7 +8,7 @@ type RealtimeCallbacks = {
   onCuentaChange?: (payload: any, eventType: string) => void
 }
 
-export function startRealtimeSync(callbacks: RealtimeCallbacks, channelName: string = 'sec-car-realtime'): () => void {
+export function startRealtimeSync(callbacks: RealtimeCallbacks, channelName: string = 'sec-car-realtime'): () => Promise<void> {
   const channel = supabase
     .channel(channelName)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'ingresos' },
@@ -25,7 +25,7 @@ export function startRealtimeSync(callbacks: RealtimeCallbacks, channelName: str
       console.log(`🔌 Realtime [${channelName}]:`, status)
     })
 
-  return () => {
-    supabase.removeChannel(channel)
+  return async () => {
+    await supabase.removeChannel(channel)
   }
 }
