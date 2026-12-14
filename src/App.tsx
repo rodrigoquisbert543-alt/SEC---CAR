@@ -1063,7 +1063,15 @@ function App() {
     }
     const cash = Number(incomeForm.cash) || 0
     const qr = Number(incomeForm.qr) || 0
-    if (!incomeForm.person.trim() || !incomeForm.concept.trim() || (!cash && !qr)) return
+    if (!incomeForm.person.trim() || !incomeForm.concept.trim() || (!cash && !qr)) {
+      const missing = !incomeForm.person.trim()
+        ? 'Escribe el nombre del cliente.'
+        : !incomeForm.concept.trim()
+          ? 'Escribe o selecciona el evento.'
+          : 'Ingresa el monto recibido en efectivo o QR.'
+      alert(missing)
+      return
+    }
     const concept = incomeForm.concept.trim()
     const personName = incomeForm.person.trim()
     const carnet = incomeForm.carnet.trim()
@@ -1110,15 +1118,17 @@ function App() {
       try {
         const { error } = await supabase.from('ingresos').insert(payload)
         if (error) {
-          console.warn('⚠️ Error al subir a Supabase. Se restaura desde el servidor', error.message)
-          syncFail()
+          console.error('Error al registrar ingreso en Supabase:', error)
+          alert(`No se pudo registrar el pago: ${error.message}`)
+          cargarTodo()
           return
         } else {
           console.log('✅ Ingreso guardado en Supabase:', next.receipt)
         }
-      } catch {
-        console.log('📡 Sin conexión. El ingreso se subirá al recuperar la red:', next.receipt)
-        syncFail()
+      } catch (error) {
+        console.error('Error de conexión al registrar ingreso:', error)
+        alert('No se pudo conectar con el servidor. El pago no se registró; revisa tu conexión e inténtalo de nuevo.')
+        cargarTodo()
         return
       }    
       setSelectedReceipt(next)
